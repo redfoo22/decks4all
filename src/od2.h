@@ -188,6 +188,7 @@ float fx_filter_hz(int type, float amount);
 float fx_division(float amount);
 
 /* ---- decks & mixer (engine.c) ------------------------------------------ */
+#define NHOTCUES 8
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } Biquad2;   /* float TDF-II biquad */
 
 typedef struct Deck {
@@ -211,6 +212,7 @@ typedef struct Deck {
 
     double  cue;                  /* frames */
     int     cue_preview;          /* playing only while CUE is held */
+    double  hotcue[NHOTCUES];     /* seconds, < 0 = empty; saved per track (hotcue_save) */
 
     int     loop_on;
     double  loop_start, loop_end; /* frames */
@@ -349,6 +351,10 @@ void    deck_tempo_reset(Deck *d);
 void    deck_beat_jump(Deck *d, int beats);
 void    deck_seek_seconds(Deck *d, double s);
 void    deck_hpf_toggle(Deck *d);
+void    deck_hotcue(Deck *d, int i);                /* empty: set it here; set: jump there and play */
+void    deck_hotcue_clear(Deck *d, int i);
+int     hotcue_load(const char *dir, const char *path, double *cues);   /* NHOTCUES seconds, < 0 empty */
+void    hotcue_save(const char *dir, const char *path, const double *cues);
 float   eq_band_gain(float knob);                   /* 0..1 knob -> linear gain */
 float   autogain_db(const Track *t);                /* auto-gain for this track, dB (0 when off / unknown) */
 void    deck_trim(Deck *d, float db);               /* GAIN knob, clamped to +-12 dB */
@@ -499,6 +505,7 @@ typedef struct {
     int   kb_hints;               /* hint bar shows keyboard keys (last input was the keyboard) */
     int   reanalyse;              /* the BPM range changed: re-analyse when Settings closes */
     int   fx_lock[2][2];          /* [deck][0 up, 1 down] stick FX locked (stick + SELECT) */
+    int   hc_bank[2];             /* HOT CUE mode stick: -1 rest, 0 up (cues 1-4), 1 down (cues 5-8) */
     float fx_lock_val[2][2];      /* the locked amounts, 0..1 */
     float zoom;                   /* seconds visible in the deck waveforms */
     char  toast[160];
@@ -546,6 +553,7 @@ typedef struct {
     int lim_knee_db;              /* soft limiter knee, dBFS: -1, -2, -3, -6 */
     int sort;                     /* browser sort, SORT_* */
     int key_src;                  /* key shown: 0 tag first, else detected; 1 detected only */
+    int hc_mode[2];               /* [deck] stick up / down: 0 FX, 1 HOT CUES (stick + START) */
 } Settings;
 extern Settings g_set;
 enum { AGM_WHOLE, AGM_TOP50, AGM_TOP30, AGM_TOP20, AGM_TOP10, NAGM };
