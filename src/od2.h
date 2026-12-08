@@ -22,7 +22,7 @@
 #include <stdint.h>
 #include <stdatomic.h>
 
-#define OD2_VERSION "1.1"
+#define OD2_VERSION "1.1-hotcues-bigtext"
 
 /* ---- layout ------------------------------------------------------------ */
 /* The layout is drawn in logical pixels. 720x720 is the reference: there
@@ -522,6 +522,8 @@ typedef struct {
     int   map_wait;               /* waiting for a pad button to assign */
     Uint32 map_wait_until;
     int   map_confirm;
+    int   controls;               /* the big-text CONTROLS page is open (over the browser / settings) */
+    int   ctl_scroll;             /* its first visible line */
 } UiState;
 
 /* ---- settings (main.c) -------------------------------------------------- */
@@ -554,11 +556,12 @@ typedef struct {
     int sort;                     /* browser sort, SORT_* */
     int key_src;                  /* key shown: 0 tag first, else detected; 1 detected only */
     int hc_mode[2];               /* [deck] stick up / down: 0 FX, 1 HOT CUES (stick + START) */
+    int text_size;                /* browser & CONTROLS page: 0 normal, 1 large, 2 huge */
 } Settings;
 extern Settings g_set;
 enum { AGM_WHOLE, AGM_TOP50, AGM_TOP30, AGM_TOP20, AGM_TOP10, NAGM };
 enum { TRIM_PER_TRACK, TRIM_RESET, TRIM_STAYS, NTRIM };
-#define NSETTINGS 22
+#define NSETTINGS 24
 #define SET_GAIN 15                    /* opens Gain & loudness (g_ui.sub 4) */
 #define SET_PLAYED 16
 #define SET_KEYSRC 17
@@ -566,6 +569,11 @@ enum { TRIM_PER_TRACK, TRIM_RESET, TRIM_STAYS, NTRIM };
 #define SET_MAPPING 19
 #define SET_AUDIO 20
 #define SET_CREDITS 21                 /* sub-pages: g_ui.sub 1 mapping, 2 audio, 3 credits */
+#define SET_TEXT 22                    /* shown first: settings_row() orders the list */
+#define SET_CONTROLS 23                /* opens the CONTROLS page (g_ui.controls) */
+#define NTEXTSIZES 3
+extern const char *TEXT_SIZE_NAMES[NTEXTSIZES];
+int         settings_row(int r);       /* list row -> setting index */
 const char *settings_name(int i);
 void        settings_value(int i, char *buf, size_t n);
 void        settings_change(int i, int dir);

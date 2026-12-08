@@ -160,11 +160,32 @@ static void browser_press(int b) {
     case B_X:     deck_play(&g_eng.deck[0]); break;
     case B_A:     deck_play(&g_eng.deck[1]); break;
     case B_START: g_ui.browser = 0; break;
+    case B_L3: case B_R3: g_ui.controls = 1; g_ui.ctl_scroll = 0; break;
     case B_R2:    g_ui.settings = 1; break;
     case B_L2:    if (g_lib.n > 0 && g_lib.e[g_ui.sel].kind == LIB_TRACK) editor_open(g_lib.e[g_ui.sel].path, g_cache); break;
     }
     if (g_ui.sel < 0) g_ui.sel = 0;
     if (g_ui.sel >= g_lib.n) g_ui.sel = g_lib.n - 1;
+}
+
+/* ---- the CONTROLS page ---------------------------------------------------------
+ * A read-only list (drawn in ui.c, scroll clamped there). LEFT / RIGHT change the
+ * text size right here, so it can be tried out on the page itself. */
+static void controls_press(int b) {
+    switch (b) {
+    case B_UP:    if (g_ui.ctl_scroll > 0) g_ui.ctl_scroll--; break;
+    case B_DOWN:  g_ui.ctl_scroll++; break;
+    case B_L1: case B_L2: g_ui.ctl_scroll = g_ui.ctl_scroll > 5 ? g_ui.ctl_scroll - 5 : 0; break;
+    case B_R1: case B_R2: g_ui.ctl_scroll += 5; break;
+    case B_LEFT: case B_RIGHT:
+        g_set.text_size += b == B_RIGHT ? 1 : -1;
+        if (g_set.text_size < 0) g_set.text_size = 0;
+        if (g_set.text_size >= NTEXTSIZES) g_set.text_size = NTEXTSIZES - 1;
+        ui_toast("TEXT SIZE: %s", TEXT_SIZE_NAMES[g_set.text_size]);
+        settings_save();
+        break;
+    case B_A: case B_B: case B_START: case B_L3: case B_R3: g_ui.controls = 0; break;
+    }
 }
 
 /* ---- settings submenus ------------------------------------------------------- */
@@ -257,8 +278,8 @@ static void settings_press(int b) {
     switch (b) {
     case B_UP:    g_ui.set_sel = (g_ui.set_sel + NSETTINGS - 1) % NSETTINGS; break;
     case B_DOWN:  g_ui.set_sel = (g_ui.set_sel + 1) % NSETTINGS; break;
-    case B_LEFT:  settings_change(g_ui.set_sel, -1); break;
-    case B_RIGHT: case B_A: settings_change(g_ui.set_sel, +1); break;
+    case B_LEFT:  settings_change(settings_row(g_ui.set_sel), -1); break;
+    case B_RIGHT: case B_A: settings_change(settings_row(g_ui.set_sel), +1); break;
     case B_B: case B_R2: case B_START: settings_close(); break;
     }
 }
@@ -397,6 +418,8 @@ static int hc_bank(int k) {               /* -1, 0 stick up (1-4), 1 stick down 
     return y < 0 ? 0 : 1;
 }
 static int deck_screen_gestures(int b) {  /* 1: the press was a stick gesture */
+    if (b == B_START) od2_log("hotcue: START  sticks A %.2f %.2f  B %.2f %.2f  used %d %d  mode %d %d",
+                              axis(0), axis(1), axis(2), axis(3), g_stick_used[0], g_stick_used[1], g_set.hc_mode[0], g_set.hc_mode[1]);
     if (b == B_START)
         for (int k = 0; k < 2; k++) {
             if (g_stick_used[k] || (fabsf(axis(k * 2)) < 0.4f && fabsf(axis(k * 2 + 1)) < 0.4f)) continue;
@@ -426,6 +449,7 @@ static void press(int b) {
     g_held[b] = 1; g_down_at[b] = g_repeat_at[b] = SDL_GetTicks();
     if (b == B_SELECT) { if (!g_ui.settings && !g_ed.open && !g_ui.browser) select_gestures(); return; }
     if (g_held[B_SELECT] && b == B_START) { if (g_ui.settings) settings_save(); g_quit = 1; return; }
+    if (g_ui.controls) { controls_press(b); return; }
     if (g_ui.settings) { settings_press(b); return; }
     if (g_ed.open) { editor_press(b); return; }
     if (g_ui.browser) { browser_press(b); return; }
@@ -497,7 +521,10 @@ static void continuous(float dt) {
         float v = d->vu; d->vu = 0;
         g_ui.vu[k] = fmaxf(v, g_ui.vu[k] * powf(0.05f, dt));
     }
-    if (g_ed.open && !g_ui.settings) editor_continuous(dt, st);
+    if (g_ui.controls) {
+        for (int b = B_UP; b <= B_DOWN; b++)
+            if (g_held[b] && now - g_down_at[b] > 350 && now - g_repeat_at[b] > 90) { g_repeat_at[b] = now; controls_press(b); }
+    } else if (g_ed.open && !g_ui.settings) editor_continuous(dt, st);
     else if (g_ui.settings && g_ui.sub) {
         if (g_ui.map_wait && SDL_GetTicks() > g_ui.map_wait_until) { g_ui.map_wait = 0; ui_toast("No button pressed -- nothing changed"); }
         if (!g_ui.map_wait && mapping_midi_learning() <= 0)
@@ -515,7 +542,7 @@ static void continuous(float dt) {
             if (g_held[b] && now - g_down_at[b] > 350 && now - g_repeat_at[b] > 120) {
                 g_repeat_at[b] = now;
                 if (b <= B_DOWN) g_ui.set_sel = (g_ui.set_sel + (b == B_UP ? NSETTINGS - 1 : 1)) % NSETTINGS;
-                else settings_change(g_ui.set_sel, b == B_LEFT ? -1 : 1);
+                else settings_change(settings_row(g_ui.set_sel), b == B_LEFT ? -1 : 1);
             }
     } else if (g_ui.browser) {
         for (int b = B_UP; b <= B_DOWN; b++)
@@ -702,6 +729,9 @@ static void run_cmd(const char *c) {
     else if (IS("sort")) browser_sort((int)v);
     else if (IS("played")) { for (int i = 0, c = 0; i < g_lib.n; i++) if (g_lib.e[i].kind == LIB_TRACK && c++ == (int)v) library_mark_played(g_lib.e[i].path); }
     else if (IS("setsel")) g_ui.set_sel = (int)v;
+    else if (IS("textsize")) g_set.text_size = (int)v;
+    else if (IS("controls")) { g_ui.controls = (int)v; g_ui.ctl_scroll = 0; }
+    else if (IS("ctlscroll")) g_ui.ctl_scroll = (int)v;
     else if (IS("xcurve")) { g_set.xcurve = (int)v; g_eng.xcurve = (int)v; }
     else if (IS("pq")) { g_set.play_quant = (int)v; g_eng.play_quant = (int)v; }
     else if (IS("outmode")) { g_set.out_mode = (int)v; audio_apply_routing(); }
@@ -1010,6 +1040,7 @@ int main(int argc, char **argv) {
     g_ui.show_pad_debug = envi("OD2_PAD_DEBUG", 0);
     g_ui.kb_hints = g_desktop && !g_gc && !g_joy;  /* a computer with no gamepad: key names */
     if (!audio_ok) ui_toast("NO AUDIO DEVICE -- check log.txt");
+    else ui_toast("decks4all " OD2_VERSION);
     g_ui.browser = 1;
     if (g_lib.n > 1 && g_lib.e[0].kind == LIB_UP) g_ui.sel = 1;   /* start on the first thing in the folder */
 

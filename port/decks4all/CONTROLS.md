@@ -361,3 +361,12 @@ the buttons, read the raw index at the top of the screen and set the
 Credits and licences: Settings > Credits. SDL2 (zlib licence), dr_libs
 (public domain / MIT-0), stb_truetype and stb_image_write (public domain /
 MIT), Barlow Condensed font (SIL Open Font License).
+
+## Big text
+**Settings > Text size**: NORMAL, LARGE or HUGE. It makes the browser rows,
+the toasts and the CONTROLS page bigger (fewer rows on screen).
+
+**CONTROLS page**: every button on one scrolling page, in big text, built
+from your current mapping. Open it with **L3 or R3** (click a stick) in
+BROWSE, or Settings > Controls. UP / DOWN scroll, LEFT / RIGHT change the
+text size, B closes it.

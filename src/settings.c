@@ -25,7 +25,16 @@ static const char *NAMES[NSETTINGS] = {
     "Play button quantization", "Gain & loudness (auto-gain, master, limiter)",
     "Played-track marks (this set)", "Key shown", "BPM range for this folder", "Button & MIDI mapping",
     "Audio routing & headphone cue", "Credits",
+    "Text size (browser & controls)", "Controls -- every button, big text",
 };
+const char *TEXT_SIZE_NAMES[NTEXTSIZES] = { "NORMAL", "LARGE", "HUGE" };
+
+/* the list order: the readability rows first, then the rest as before */
+int settings_row(int r) {
+    if (r < 0 || r >= NSETTINGS) return 0;
+    if (r < 2) return SET_TEXT + r;
+    return r - 2;
+}
 const char *settings_name(int i) { return i >= 0 && i < NSETTINGS ? NAMES[i] : ""; }
 
 void settings_value(int i, char *b, size_t n) {
@@ -55,7 +64,8 @@ void settings_value(int i, char *b, size_t n) {
         if (from[0]) snprintf(b, n, "%s  (from %s)", v, from); else snprintf(b, n, "%s", v);
         break;
     }
-    case SET_MAPPING: case SET_AUDIO: case SET_CREDITS: case SET_GAIN: snprintf(b, n, "OPEN"); break;
+    case SET_MAPPING: case SET_AUDIO: case SET_CREDITS: case SET_GAIN: case SET_CONTROLS: snprintf(b, n, "OPEN"); break;
+    case SET_TEXT: snprintf(b, n, "%s", TEXT_SIZE_NAMES[g_set.text_size]); break;
     default: b[0] = 0;
     }
 }
@@ -113,6 +123,8 @@ void settings_change(int i, int dir) {
         folder_range_set(g_lib.root, k);
         g_set.bpm_range = k; g_ui.reanalyse = 1; break;
     }
+    case SET_TEXT: g_set.text_size = clampi(g_set.text_size + dir, 0, NTEXTSIZES - 1); break;
+    case SET_CONTROLS: g_ui.controls = 1; g_ui.ctl_scroll = 0; return;
     case SET_MAPPING: case SET_AUDIO: case SET_CREDITS: case SET_GAIN:
         g_ui.sub = i == SET_MAPPING ? 1 : i == SET_AUDIO ? 2 : i == SET_GAIN ? 4 : 3;
         g_ui.sub_sel = 0; g_ui.sub_scroll = 0; g_ui.map_confirm = 0; return;
@@ -147,6 +159,7 @@ void settings_load(const char *data_dir) {
                 g_set.fx[k[3] == 'b'][k[4] == 'd'] = v < 0 || v >= NFX ? 0 : v;
             else if (!strcmp(k, "play_quant")) g_set.play_quant = !!v;
             else if (!strcmp(k, "hotcue_mode_a") || !strcmp(k, "hotcue_mode_b")) g_set.hc_mode[k[12] == 'b'] = !!v;
+            else if (!strcmp(k, "text_size")) g_set.text_size = clampi(v, 0, NTEXTSIZES - 1);
             else if (!strcmp(k, "bpm_range")) g_set.bpm_range = v >= 0 && v < NBPMRANGES ? v : 0;   /* 1.0: migrated */
             else if (!strcmp(k, "key_shown_detected")) g_set.key_src = v != 0;
             else if (!strcmp(k, "browser_sort")) g_set.sort = v >= 0 && v < NSORT ? v : 0;
@@ -189,6 +202,8 @@ void settings_save(void) {
     fprintf(f, "play_quant = %d\n", g_set.play_quant);
     fprintf(f, "hotcue_mode_a = %d\nhotcue_mode_b = %d\n", g_set.hc_mode[0], g_set.hc_mode[1]);
     fprintf(f, "# hotcue_mode: stick up / down plays 0 the stick FX, 1 hot cues (stick + START switches)\n");
+    fprintf(f, "text_size = %d\n", g_set.text_size);
+    fprintf(f, "# text_size: browser & CONTROLS page 0 normal 1 large 2 huge\n");
     fprintf(f, "browser_sort = %d\nkey_shown_detected = %d\n", g_set.sort, g_set.key_src);
     fprintf(f, "out_mode = %d\nmaster_mono = %d\ncue_mix = %d\ncue_level = %d\nhp_auto_master = %d\n", g_set.out_mode, g_set.master_mono, g_set.cue_mix, g_set.cue_level, g_set.hp_auto);
     fprintf(f, "autogain = %d\nautogain_target = %d\nautogain_measure = %d\nautogain_max_boost = %d\n"
