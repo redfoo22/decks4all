@@ -1,3 +1,10 @@
+> **This is Redfoo's fork** of [kimschultzdev/decks4all](https://github.com/kimschultzdev/decks4all) (1.1),
+> with two additions: **8 hot cues per deck** and **big text** (Settings > Text size, and a big-text
+> CONTROLS page on L3 / R3 in BROWSE). Ready-to-use handheld build: see
+> [Releases](https://github.com/redfoo22/decks4all/releases) -- unzip into `roms/ports/`.
+> How to use them: `port/decks4all/CONTROLS.md` (sections *Hot cues* and *Big text*).
+> All credit for decks4all goes to Kim Schultz; licence unchanged (GPL-3.0).
+
 # decks4all 1.1
 
 A two-deck, XDJ-style DJ player written in C11 on SDL2.
